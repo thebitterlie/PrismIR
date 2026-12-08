@@ -1,0 +1,23 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Authored from scratch for PrismIR (no third-party code). Wave64 program.
+;
+; Intent: straight-line code exercising semantics that matter for artifact
+; elimination: DX9 legacy multiply (0 * Inf = 0), a literal constant, a VOP3
+; negate modifier, v_mbcnt lane counting and v_readlane of lane 63 (a Wave64
+; assumption). No EXEC changes, so the lifted IR must contain no lane_merge.
+;
+0E060300  ; 0x00  v_mul_legacy_f32 v3, v0, v1
+060808FF  ; 0x04  v_add_f32 v4, 0x3f000000, v4
+3F000000  ;       literal 0.5
+D5030005  ; 0x0c  v_add_f32_e64 v5, v3, -v4
+40020903
+D7650006  ; 0x14  v_mbcnt_lo_u32_b32 v6, -1, 0
+000100C1
+D7660006  ; 0x1c  v_mbcnt_hi_u32_b32 v6, -1, v6
+00020CC1
+D760000A  ; 0x24  v_readlane_b32 s10, v5, 63
+00017F05
+4A0C0C0A  ; 0x2c  v_add_nc_u32 v6, s10, v6
+F800180F  ; 0x30  exp mrt0 v5, v6, v5, v6 done vm
+06050605
+BF810000  ; 0x38  s_endpgm

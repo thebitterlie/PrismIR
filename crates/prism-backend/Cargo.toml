@@ -1,0 +1,18 @@
+[package]
+name = "prism-backend"
+description = "SPIR-V 1.6 and DXIL code generation with VGPR-pressure-aware scheduling."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+prism-ir = { path = "../prism-ir" }
+prism-frontend = { path = "../prism-frontend" }
+
+[dev-dependencies]
+prism-wave = { path = "../prism-wave" }

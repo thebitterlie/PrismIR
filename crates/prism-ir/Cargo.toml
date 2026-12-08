@@ -1,0 +1,14 @@
+[package]
+name = "prism-ir"
+description = "GPU-specific SSA IR with explicit EXEC-mask semantics and artifact-elimination passes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+

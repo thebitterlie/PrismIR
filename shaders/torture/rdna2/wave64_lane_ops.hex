@@ -1,0 +1,30 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Authored from scratch for PrismIR (no third-party code). Wave64 program.
+; Generated from prism-wave/tests/equivalence.rs::wave64_program (PRISM_BLESS=1).
+;
+; Intent: every Wave64 cross-lane idiom handled by lane pairing: VCC ballot,
+; s_and_saveexec, v_mbcnt_lo/hi, ds_swizzle (bit-mask and quad-perm),
+; v_readlane of an upper-half lane, v_readfirstlane, v_writelane,
+; v_permlane16 and s_wqm_b64. `prism inspect --target-wave-size 32` must
+; produce IR whose exports match the Wave64 program on every logical lane.
+;
+7D880300                  ; 0x0000  v_cmp_gt_u32 vcc, v0, v1
+BE80246A                  ; 0x0004  s_and_saveexec_b64 s[0:1], vcc
+D7650002 020100C1         ; 0x0008  v_mbcnt_lo_u32_b32 v2, -1, 0
+D7660002 020204C1         ; 0x0010  v_mbcnt_hi_u32_b32 v2, -1, v2
+D8D4041F 04000000         ; 0x0018  ds_swizzle_b32 v4, v0, v0 offset:1055
+D8D480B1 08000001         ; 0x0020  ds_swizzle_b32 v8, v1, v0 offset:32945
+88FE007E                  ; 0x0028  s_or_b64 exec, exec, s[0:1]
+D7600004 02015100         ; 0x002c  v_readlane_b32 s4, v0, 40
+7E0A0501                  ; 0x0034  v_readfirstlane_b32 s5, v1
+D7610003 02014A04         ; 0x0038  v_writelane_b32 v3, s4, 37
+D7770005 002C1500         ; 0x0040  v_permlane16_b32 v5, v0, s10, s11
+BE880A6A                  ; 0x0048  s_wqm_b64 s[8:9], vcc
+7E0C0205                  ; 0x004c  v_mov_b32 v6, s5
+7E0E0208                  ; 0x0050  v_mov_b32 v7, s8
+7E120209                  ; 0x0054  v_mov_b32 v9, s9
+7E140204                  ; 0x0058  v_mov_b32 v10, s4
+F800000F 05040302         ; 0x005c  exp mrt0 v2, v3, v4, v5
+F800001F 09080706         ; 0x0064  exp mrt1 v6, v7, v8, v9
+F800002F 0A0A0A0A         ; 0x006c  exp mrt2 v10, v10, v10, v10
+BF810000                  ; 0x0074  s_endpgm

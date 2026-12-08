@@ -1,0 +1,13 @@
+[package]
+name = "prism-cache"
+description = "Zero-stutter asynchronous PSO compiler, ubershader fallback, and crash-safe .psoc disk cache."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]

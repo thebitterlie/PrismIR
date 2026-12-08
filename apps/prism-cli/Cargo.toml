@@ -1,0 +1,26 @@
+[package]
+name = "prism-cli"
+description = "PrismIR command-line driver: transpile, prewarm, inspect."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "prism"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+prism-frontend = { path = "../../crates/prism-frontend" }
+prism-ir = { path = "../../crates/prism-ir" }
+prism-wave = { path = "../../crates/prism-wave" }
+prism-backend = { path = "../../crates/prism-backend" }
+prism-cache = { path = "../../crates/prism-cache" }
+
+[dev-dependencies]
+prism-backend = { path = "../../crates/prism-backend" }
+prism-cache = { path = "../../crates/prism-cache" }

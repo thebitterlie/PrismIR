@@ -1,0 +1,17 @@
+[package]
+name = "prism-wave"
+description = "Wave64 -> Wave32 subgroup emulation engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+prism-ir = { path = "../prism-ir" }
+
+[dev-dependencies]
+prism-frontend = { path = "../prism-frontend" }

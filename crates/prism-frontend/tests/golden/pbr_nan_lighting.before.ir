@@ -1,0 +1,46 @@
+func @main wave32 {
+bb0:
+  %0: f32 = load_input[0,0,0]
+  %1: f32 = load_input[0,0,1]
+  %2: f32 = load_input[0,0,2]
+  %3: f32 = load_input[1,0,0]
+  %4: f32 = load_input[1,0,1]
+  %5: f32 = load_input[1,0,2]
+  %6: u32 = const 0
+  %7: handle = create_handle[cbv,0] %6
+  %8: u32 = const 0
+  %9: f32, %10: f32, %11: f32, %12: f32 = cbuffer_load.f32 %7, %8
+  %13: u32 = const 1
+  %14: f32, %15: f32, %16: f32, %17: f32 = cbuffer_load.f32 %7, %13
+  %18: f32 = fmul %0, %3
+  %19: f32 = fmul %1, %4
+  %20: f32 = fadd %18, %19
+  %21: f32 = fmul %2, %5
+  %22: f32 = fadd %20, %21
+  %23: f32 = const 1.0 (0x3f800000)
+  %24: f32 = fdiv %23, %14
+  %25: f32 = flog2 %22
+  %26: f32 = fmul %25, %24
+  %27: f32 = fexp2 %26
+  %28: f32 = fmul %3, %3
+  %29: f32 = fmul %4, %4
+  %30: f32 = fadd %28, %29
+  %31: f32 = fmul %5, %5
+  %32: f32 = fadd %30, %31
+  %33: f32 = frsq %32
+  %34: f32 = fsqrt %22
+  %35: f32 = fmul %27, %33
+  %36: f32 = fmul %35, %12
+  %37: f32 = fmul %9, %36
+  %38: f32 = fmul %37, %34
+  store_output[0,0,0] %38
+  %39: f32 = fmul %10, %36
+  %40: f32 = fmul %39, %34
+  store_output[0,0,1] %40
+  %41: f32 = fmul %11, %36
+  %42: f32 = fmul %41, %34
+  store_output[0,0,2] %42
+  %43: f32 = const 1.0 (0x3f800000)
+  store_output[0,0,3] %43
+  ret
+}

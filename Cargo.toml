@@ -1,0 +1,44 @@
+[workspace]
+resolver = "2"
+members = [
+    "apps/prism-cli",
+    "crates/prism-frontend",
+    "crates/prism-ir",
+    "crates/prism-wave",
+    "crates/prism-bindless",
+    "crates/prism-backend",
+    "crates/prism-cache",
+    "crates/prism-layer",
+    "crates/prism-hud",
+    "crates/prism-verify",
+]
+default-members = ["apps/prism-cli"]
+exclude = ["fuzz"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.85"
+license = "GPL-3.0-or-later"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "warn"
+cast_possible_truncation = "warn"
+float_cmp = "deny"
+dbg_macro = "deny"
+todo = "warn"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only"
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = 2

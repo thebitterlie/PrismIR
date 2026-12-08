@@ -1,0 +1,58 @@
+# --- Rust ---
+target/
+**/*.rs.bk
+*.pdb
+
+# --- C++20 / CMake ---
+build/
+out/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dll
+*.dylib
+*.exe
+*.ilk
+*.exp
+
+# --- Shader / pipeline artifacts (generated, never committed) ---
+*.psoc
+.psoc
+*.psoc.*
+*.spv
+*.dxil
+*.dxbc
+*.cso
+*.rdna2.bin
+
+# --- Verification outputs and logs ---
+/verify-out/
+*.golden.diff.png
+*.log
+
+# --- Editors / IDEs ---
+.vs/
+.vscode/
+.idea/
+.fleet/
+*.suo
+*.user
+*.swp
+*~
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# --- Local secrets / env ---
+.env
+.env.*

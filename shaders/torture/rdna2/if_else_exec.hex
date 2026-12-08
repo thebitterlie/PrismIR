@@ -1,0 +1,22 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Authored from scratch for PrismIR (no third-party code). Wave64 pixel-style program.
+;
+; Intent: the canonical EXEC-mask if/else produced by GPU compilers.
+;   if (v0 > v1) v2 = v0 + v1; else v2 = v0 * v1;  export v2
+; The reconstructor must report an if/else region with save mask s[0:1], and
+; the lifter must express the merge of v2 as lane_merge under the branch masks.
+;
+; offset  encoding    assembly
+7C080300  ; 0x00  v_cmp_gt_f32 vcc, v0, v1
+BE80246A  ; 0x04  s_and_saveexec_b64 s[0:1], vcc
+8980007E  ; 0x08  s_xor_b64 s[0:1], exec, s[0:1]
+BF880001  ; 0x0c  s_cbranch_execz 0x14
+06040300  ; 0x10  v_add_f32 v2, v0, v1
+BE802500  ; 0x14  s_or_saveexec_b64 s[0:1], s[0:1]
+89FE007E  ; 0x18  s_xor_b64 exec, exec, s[0:1]
+BF880001  ; 0x1c  s_cbranch_execz 0x24
+10040300  ; 0x20  v_mul_f32 v2, v0, v1
+88FE007E  ; 0x24  s_or_b64 exec, exec, s[0:1]
+F800180F  ; 0x28  exp mrt0 v2, v2, v2, v2 done vm
+02020202
+BF810000  ; 0x30  s_endpgm

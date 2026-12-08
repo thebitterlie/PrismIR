@@ -1,0 +1,13 @@
+[package]
+name = "prism-hud"
+description = "PrismIR telemetry collector, log reporter and overlay panel rasterizer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]

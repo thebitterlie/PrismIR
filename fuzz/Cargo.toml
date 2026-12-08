@@ -1,0 +1,57 @@
+[package]
+name = "prism-fuzz"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+prism-frontend = { path = "../crates/prism-frontend" }
+prism-ir = { path = "../crates/prism-ir" }
+prism-cache = { path = "../crates/prism-cache" }
+
+[[bin]]
+name = "rdna2_decode"
+path = "fuzz_targets/rdna2_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "rdna2_cfg"
+path = "fuzz_targets/rdna2_cfg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dxil_container"
+path = "fuzz_targets/dxil_container.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "llvm_bitstream"
+path = "fuzz_targets/llvm_bitstream.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dxil_lift"
+path = "fuzz_targets/dxil_lift.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "psoc_open"
+path = "fuzz_targets/psoc_open.rs"
+test = false
+doc = false
+bench = false

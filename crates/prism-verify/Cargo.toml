@@ -1,0 +1,13 @@
+[package]
+name = "prism-verify"
+description = "Headless golden-image and differential GPU fuzzer (Lavapipe / WARP)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]

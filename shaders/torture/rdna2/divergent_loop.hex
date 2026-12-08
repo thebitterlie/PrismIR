@@ -1,0 +1,17 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Authored from scratch for PrismIR (no third-party code). Wave64 program.
+;
+; Intent: a divergent loop with a break mask. Each lane accumulates v1 into v0
+; until v0 >= v2; lanes leave the loop individually via s_andn2 exec.
+; The reconstructor must report loop.divergent with break_mask s[2:3].
+;
+BE820480  ; 0x00  s_mov_b64 s[2:3], 0
+06000300  ; 0x04  v_add_f32 v0, v0, v1          (loop header)
+7C0C0500  ; 0x08  v_cmp_ge_f32 vcc, v0, v2
+8882026A  ; 0x0c  s_or_b64 s[2:3], vcc, s[2:3]
+8AFE027E  ; 0x10  s_andn2_b64 exec, exec, s[2:3]
+BF89FFFB  ; 0x14  s_cbranch_execnz 0x04
+88FE027E  ; 0x18  s_or_b64 exec, exec, s[2:3]
+F800180F  ; 0x1c  exp mrt0 v0, v0, v0, v0 done vm
+00000000
+BF810000  ; 0x24  s_endpgm

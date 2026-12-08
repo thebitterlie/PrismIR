@@ -1,0 +1,22 @@
+[package]
+name = "prism-layer"
+description = "Vulkan layer (VK_LAYER_PRISM_intercept): shader translation, .psoc cache and ubershader fallback."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+prism-frontend = { path = "../prism-frontend" }
+prism-ir = { path = "../prism-ir" }
+prism-wave = { path = "../prism-wave" }
+prism-backend = { path = "../prism-backend" }
+prism-cache = { path = "../prism-cache" }
+prism-hud = { path = "../prism-hud" }
