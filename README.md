@@ -247,6 +247,16 @@ All six milestones are delivered; these parts of the original plan are not:
 
 PrismIR is built only from public specifications: the AMD RDNA 2 / RDNA 3 ISA reference guides, the Khronos SPIR-V 1.6 and Vulkan 1.3 specifications, and Microsoft's DXIL and Direct3D 12 documentation. It contains no proprietary game assets, captured commercial shaders, leaked binaries or DRM circumvention, and it does not wrap or copy existing shader translators. Every test shader is written from scratch in this repository.
 
+## Disclaimer
+
+PrismIR is experimental software provided **"as is", without warranty of any kind**, express or implied (see sections 15–17 of the [GPL-3.0](LICENSE)). Use it at your own risk.
+
+PrismIR ships no game files, code or assets. It only works with games you already own and have installed.
+
+**Do not use PrismIR with online or multiplayer games.** The layer loads into the game process and replaces its shaders and pipelines. Anti-cheat systems (for example Easy Anti-Cheat, BattlEye or Vanguard) may treat this as tampering, which can lead to a permanent account ban. Such consequences are solely the user's responsibility.
+
+PrismIR is an independent project and is not affiliated with or endorsed by AMD, NVIDIA, Microsoft, Sony, Khronos or any game publisher. All trademarks belong to their respective owners.
+
 ## License
 
 [GPL-3.0-or-later](LICENSE).
