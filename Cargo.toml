@@ -38,7 +38,7 @@ todo = "warn"
 lto = "thin"
 codegen-units = 1
 debug = "line-tables-only"
-panic = "abort"
+panic = "unwind"
 
 [profile.dev.package."*"]
 opt-level = 2

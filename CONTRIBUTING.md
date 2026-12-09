@@ -35,7 +35,7 @@ A change is not done until `check`, `test`, `clippy -D warnings` and `fmt --chec
 1. **Every `unsafe` block carries a `// SAFETY:` comment** immediately above it that proves, not asserts, each precondition of each unsafe operation inside it (enforced by `clippy::undocumented_unsafe_blocks`).
 2. **One unsafe operation per block** where practical (`clippy::multiple_unsafe_ops_per_block`). A block with several ops must justify each one.
 3. **Every `unsafe fn` documents a `# Safety` section** listing caller obligations. `unsafe_op_in_unsafe_fn` is `deny`: the body still needs explicit `unsafe {}` blocks.
-4. **FFI boundaries** (`extern "system"` layer entry points) must: never unwind across the boundary (`panic = "abort"` in release; `catch_unwind` in debug builds), validate every pointer for null before dereference, and treat handles from the application as opaque.
+4. **FFI boundaries** (`extern "system"` layer entry points) must: never unwind across the boundary (every entry point runs inside `catch_unwind`, in debug and release builds alike; the workspace uses `panic = "unwind"` so that this containment works), validate every pointer for null before dereference, and treat handles from the application as opaque.
 5. **Lock-free code** names its memory orderings explicitly; every `Ordering::Relaxed` needs a comment explaining why no happens-before edge is required. New lock-free structures require a `loom` model test.
 6. **No `transmute`** between non-`#[repr(C)]` types. Prefer `bytemuck`-style checked casts for binary formats.
 7. Raw pointers into a memory-mapped `.psoc` file are never held past the mapping's lifetime; tie them to the mapping guard's lifetime in the type system.
@@ -138,7 +138,7 @@ PrismIR parses untrusted binaries (shader ISA blobs, DXIL containers, SPIR-V mod
 
 - No panic may cross an `extern "C"` / `extern "system"` boundary. Every exported entry point in `prism-layer` wraps its body in a containment shim (`std::panic::catch_unwind` + `AssertUnwindSafe` justified in a `// SAFETY:`-style comment) that converts a panic into the API's error code (`VK_ERROR_UNKNOWN`, `E_FAIL`) and **falls through to the driver's original entry point** so the host application keeps running.
 - After a contained panic the layer enters a *degraded* pass-through mode for the remainder of the process; it never retries the failing path on the render thread.
-- Release builds additionally use `panic = "abort"` (workspace profile), so containment is defence-in-depth, not the only line.
+- Release builds use `panic = "unwind"` (workspace profile): with `panic = "abort"` the `catch_unwind` shims would never run and any panic would terminate the host application instead of switching the layer to pass-through.
 - C++20 components compile with exceptions disabled across the ABI boundary (`noexcept` on every exported function) and never throw through COM or Vulkan dispatch.
 
 ### 9.3 Sanitizers and Miri
