@@ -17,7 +17,7 @@ pub mod key;
 pub mod store;
 
 pub use async_compiler::{
-    AsyncCompiler, CompileFn, Job, MetricsSnapshot, Priority, Ticket, TicketState,
+    AsyncCompiler, CompileFn, Job, MetricsSnapshot, Priority, Ticket, TicketState, ValidateFn,
 };
 pub use key::{CacheKey, CompileFlags, DeviceCaps, Target};
 pub use store::{Lookup, OpenReport, PsocStore, RecordKind, StoreIdentity};

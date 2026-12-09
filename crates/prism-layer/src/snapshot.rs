@@ -8,12 +8,20 @@
 //! re-points the copied structures at that memory for the duration of a borrow.
 //!
 //! Only core state plus `VkPipelineRenderingCreateInfo` is understood. Any
-//! other `pNext` structure, or more than [`MAX_STAGES`] stages, makes the
-//! capture fail, and the layer then creates the pipeline synchronously
-//! instead of behind the ubershader. Pointers that the specification says
-//! are ignored (tessellation state without tessellation stages, viewport
-//! arrays under dynamic viewport state, fragment-output state under
-//! rasterizer discard) are never read.
+//! other `pNext` structure, more than [`MAX_STAGES`] stages, or a pipeline
+//! created against a `VkRenderPass` object makes the capture fail, and the
+//! layer then creates the pipeline synchronously instead of behind the
+//! ubershader. Pointers that the specification says are ignored are never
+//! read, because an application may leave garbage in them: tessellation state
+//! without tessellation stages, vertex input state under dynamic vertex input,
+//! viewport arrays under dynamic viewport state, fragment-output state under
+//! rasterizer discard, depth-stencil state without a depth or stencil
+//! attachment and color-blend state without color attachments.
+//!
+//! The attachment rules need the attachments the pipeline renders to. With
+//! dynamic rendering they are in `VkPipelineRenderingCreateInfo` (absent: no
+//! attachments). With a render pass object they live in the render pass,
+//! which the layer does not track, so such pipelines are not captured.
 // SPEC: VK-1.3, §"Graphics Pipelines", VkGraphicsPipelineCreateInfo valid usage
 //       on ignored members (unverified section no.).
 
@@ -39,6 +47,9 @@ pub enum Unsupported {
     MissingState,
     /// A stage the ubershader path does not handle (e.g. mesh shading).
     UnsupportedStage(u32),
+    /// Created against a `VkRenderPass`: which state is ignored depends on its
+    /// subpass attachments, which the layer does not track.
+    RenderPassObject,
 }
 
 /// Reads one `T`.
@@ -207,6 +218,9 @@ impl GraphicsSnapshot {
     /// [`Unsupported`] if the create info uses something the snapshot cannot copy.
     #[allow(clippy::too_many_lines)] // one block per state structure
     pub unsafe fn capture(ci: &VkGraphicsPipelineCreateInfo) -> Result<Self, Unsupported> {
+        if ci.renderPass != VK_NULL_HANDLE {
+            return Err(Unsupported::RenderPassObject);
+        }
         // Extension chain: only VkPipelineRenderingCreateInfo, alone.
         let rendering = if ci.pNext.is_null() {
             None
@@ -286,8 +300,16 @@ impl GraphicsSnapshot {
         let discard = raster.rasterizerDiscardEnable != 0
             && !is_dynamic(VK_DYNAMIC_STATE_RASTERIZER_DISCARD_ENABLE);
 
-        // SAFETY: `pVertexInputState` is null or valid (valid usage).
-        let vertex_input = match unsafe { read(ci.pVertexInputState) } {
+        // SPEC: VK-1.3, §"Graphics Pipelines", VkGraphicsPipelineCreateInfo member
+        //       descriptions: pVertexInputState is ignored when
+        //       VK_DYNAMIC_STATE_VERTEX_INPUT_EXT is dynamic (unverified section no.).
+        let vertex_input = if is_dynamic(VK_DYNAMIC_STATE_VERTEX_INPUT_EXT) {
+            None // ignored: never read
+        } else {
+            // SAFETY: `pVertexInputState` is null or valid when vertex input is static.
+            unsafe { read(ci.pVertexInputState) }
+        };
+        let vertex_input = match vertex_input {
             None => None,
             Some(v) => {
                 no_ext(v.pNext)?;
@@ -331,6 +353,19 @@ impl GraphicsSnapshot {
             no_ext(t.pNext)?;
             Some(t)
         };
+
+        // SPEC: VK-1.3, §"Graphics Pipelines", VkGraphicsPipelineCreateInfo member
+        //       descriptions: pDepthStencilState is ignored if no depth/stencil
+        //       attachment is used and pColorBlendState if no color attachment is;
+        //       §"Dynamic Rendering": without VkPipelineRenderingCreateInfo the
+        //       pipeline has no attachments (unverified section nos.).
+        let (has_color, has_depth_stencil) = rendering.as_ref().map_or((false, false), |(r, _)| {
+            (
+                r.colorAttachmentCount != 0,
+                r.depthAttachmentFormat != VK_FORMAT_UNDEFINED
+                    || r.stencilAttachmentFormat != VK_FORMAT_UNDEFINED,
+            )
+        });
 
         let (viewport, multisample, depth_stencil, color_blend) = if discard {
             (None, None, None, None) // ignored under rasterizer discard: never read
@@ -384,14 +419,22 @@ impl GraphicsSnapshot {
                     ))
                 }
             };
-            // SAFETY: `pDepthStencilState` is null or valid (the layer assumes applications
-            // pass null for the ignored case, as the specification recommends).
-            let depth_stencil = unsafe { read(ci.pDepthStencilState) };
+            let depth_stencil = if has_depth_stencil {
+                // SAFETY: with a depth or stencil attachment the member is null or valid.
+                unsafe { read(ci.pDepthStencilState) }
+            } else {
+                None // ignored without a depth/stencil attachment: never read
+            };
             if let Some(d) = &depth_stencil {
                 no_ext(d.pNext)?;
             }
-            // SAFETY: as for the depth-stencil state.
-            let color_blend = match unsafe { read(ci.pColorBlendState) } {
+            let color_blend = if has_color {
+                // SAFETY: with color attachments the member is null or valid.
+                unsafe { read(ci.pColorBlendState) }
+            } else {
+                None // ignored without color attachments: never read
+            };
+            let color_blend = match color_blend {
                 None => None,
                 Some(c) => {
                     no_ext(c.pNext)?;

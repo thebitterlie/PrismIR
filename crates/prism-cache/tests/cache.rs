@@ -369,3 +369,36 @@ fn failures_and_panics_keep_the_fallback() {
     let a = c.request(job("bad"), Priority::Prefetch);
     assert_eq!(a.state(), TicketState::Failed);
 }
+
+#[test]
+fn tampered_or_mistyped_cache_entries_are_rejected_and_recompiled() {
+    // Whoever can write the `.psoc` file can append a record with a correct
+    // hash: only the record kind and the validator stand between it and the driver.
+    let path = tmp("tampered.psoc");
+    {
+        let (mut store, _) = PsocStore::open(&path, &id()).unwrap();
+        let a = job("a");
+        let b = job("b");
+        store.put(&a.key, a.kind, b"evil").unwrap();
+        store.put(&b.key, RecordKind::DriverBlob, b"bbb").unwrap();
+    }
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = Arc::clone(&calls);
+    let compile: Arc<prism_cache::CompileFn> = Arc::new(move |j: &Job| {
+        counter.fetch_add(1, Ordering::Relaxed); // test counter only
+        Ok(j.source.repeat(3))
+    });
+    let validate: Arc<prism_cache::ValidateFn> =
+        Arc::new(|j: &Job, data: &[u8]| data == j.source.repeat(3).as_slice());
+    let (store, _) = PsocStore::open(&path, &id()).unwrap();
+    let c = AsyncCompiler::with_validator(1, Some(store), compile, validate);
+    for (name, expected) in [("a", b"aaa"), ("b", b"bbb")] {
+        let t = c.request(job(name), Priority::ActiveFrame);
+        assert_eq!(t.wait(Duration::from_secs(10)), TicketState::Ready);
+        assert!(!t.from_cache(), "{name}: untrusted entry was served");
+        assert_eq!(t.module().unwrap().as_slice(), expected);
+    }
+    assert_eq!(calls.load(Ordering::Relaxed), 2);
+    let m = c.metrics();
+    assert_eq!((m.cache_hits, m.cache_corrupt), (0, 2));
+}

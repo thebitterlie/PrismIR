@@ -328,7 +328,20 @@ impl Device {
             };
             PsocStore::open(p, &id).ok().map(|(s, _)| s)
         });
-        let compiler = AsyncCompiler::new(cfg.workers, store, compile);
+        // A `.psoc` file may have been rewritten by anyone who can write to it, and its
+        // record hashes are no defence against that: re-verify cached SPIR-V before it
+        // reaches the driver, exactly as freshly translated modules are verified.
+        let validate: Arc<prism_cache::ValidateFn> = Arc::new(|_job: &Job, bytes: &[u8]| {
+            if bytes.is_empty() || bytes.len() % 4 != 0 {
+                return false;
+            }
+            let words: Vec<u32> = bytes
+                .chunks_exact(4)
+                .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .collect();
+            prism_backend::spirv::verify(&words).is_ok()
+        });
+        let compiler = AsyncCompiler::with_validator(cfg.workers, store, compile, validate);
         let shared = Arc::new(Shared {
             device,
             fns,
@@ -655,18 +668,27 @@ impl Device {
         base.basePipelineIndex = -1;
 
         if self.ubershader_eligible(ci, &stages, &modules) {
-            // SAFETY: the caller guarantees `ci` is valid.
-            if let Ok(snapshot) = unsafe { GraphicsSnapshot::capture(ci) } {
-                let mut fb_stages = stages.clone();
-                for (s, m) in fb_stages.iter_mut().zip(&modules) {
+            // Every non-fragment stage of a layer-owned module must resolve to a driver
+            // module: the layer's own handle is a heap address, never a driver object, and
+            // must not reach the driver. If one cannot be created, take the synchronous path.
+            let fb_stages: Option<Vec<VkPipelineShaderStageCreateInfo>> = stages
+                .iter()
+                .zip(&modules)
+                .map(|(s, m)| {
+                    let mut s = *s;
                     if s.stage == VK_SHADER_STAGE_FRAGMENT_BIT {
                         s.module = self.ubershader;
                         s.pName = c"main".as_ptr();
                         s.pSpecializationInfo = ptr::null();
-                    } else if let Some(h) = m.as_ref().and_then(|m| m.driver_module()) {
-                        s.module = h;
+                    } else if let Some(m) = m {
+                        s.module = m.driver_module()?;
                     }
-                }
+                    Some(s)
+                })
+                .collect();
+            // SAFETY: the caller guarantees `ci` is valid.
+            let snapshot = unsafe { GraphicsSnapshot::capture(ci) };
+            if let (Ok(snapshot), Some(fb_stages)) = (snapshot, fb_stages) {
                 let mut fb = base;
                 fb.pStages = fb_stages.as_ptr();
                 let mut fallback = VK_NULL_HANDLE;

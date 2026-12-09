@@ -54,6 +54,13 @@ pub struct Job {
 /// The compile function run on worker threads.
 pub type CompileFn = dyn Fn(&Job) -> Result<Vec<u8>, String> + Send + Sync;
 
+/// Checks a payload read from the `.psoc` store before it is handed out.
+///
+/// The store's hashes only detect accidental damage: whoever can write the
+/// file can also rewrite a record's hash. The validator is the trust check
+/// (e.g. the SPIR-V verifier); a rejected payload is recompiled.
+pub type ValidateFn = dyn Fn(&Job, &[u8]) -> bool + Send + Sync;
+
 /// State of a ticket.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TicketState {
@@ -241,6 +248,7 @@ struct Shared {
     cv: Condvar,
     store: Option<Mutex<PsocStore>>,
     compile: Arc<CompileFn>,
+    validate: Option<Arc<ValidateFn>>,
     metrics: Metrics,
     shutdown: AtomicBool,
 }
@@ -266,14 +274,37 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl AsyncCompiler {
-    /// Starts `workers` threads (at least one).
+    /// Starts `workers` threads (at least one). Cached payloads are only
+    /// checked for their record kind; see [`Self::with_validator`].
     #[must_use]
     pub fn new(workers: usize, store: Option<PsocStore>, compile: Arc<CompileFn>) -> Self {
+        Self::build(workers, store, compile, None)
+    }
+
+    /// Like [`Self::new`], but every payload served from the `.psoc` store must
+    /// also pass `validate`; a rejected one counts as corrupt and is recompiled.
+    #[must_use]
+    pub fn with_validator(
+        workers: usize,
+        store: Option<PsocStore>,
+        compile: Arc<CompileFn>,
+        validate: Arc<ValidateFn>,
+    ) -> Self {
+        Self::build(workers, store, compile, Some(validate))
+    }
+
+    fn build(
+        workers: usize,
+        store: Option<PsocStore>,
+        compile: Arc<CompileFn>,
+        validate: Option<Arc<ValidateFn>>,
+    ) -> Self {
         let shared = Arc::new(Shared {
             queue: Mutex::new(Queue::default()),
             cv: Condvar::new(),
             store: store.map(Mutex::new),
             compile,
+            validate,
             metrics: Metrics::default(),
             shutdown: AtomicBool::new(false),
         });
@@ -402,6 +433,17 @@ fn finish(s: &Shared, t: &Ticket, result: Result<Arc<Vec<u8>>, String>) {
     }
 }
 
+/// Whether a payload from the store may be served for `job`.
+fn trusted(s: &Shared, job: &Job, kind: RecordKind, data: &[u8]) -> bool {
+    if kind != job.kind {
+        return false;
+    }
+    s.validate.as_ref().is_none_or(|v| {
+        // A panicking validator rejects the payload instead of killing the worker.
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| v(job, data))).unwrap_or(false)
+    })
+}
+
 fn worker(s: &Shared) {
     loop {
         let item = {
@@ -432,8 +474,9 @@ fn worker(s: &Shared) {
         let mut cached = None;
         if let Some(store) = &s.store {
             match lock(store).get(&job.key) {
-                Ok(Lookup::Hit(_, data)) => cached = Some(data),
-                Ok(Lookup::Corrupt) => {
+                Ok(Lookup::Hit(kind, data)) if trusted(s, job, kind, &data) => cached = Some(data),
+                // Wrong kind or rejected by the validator: as untrustworthy as a bad hash.
+                Ok(Lookup::Hit(..) | Lookup::Corrupt) => {
                     s.metrics.cache_corrupt.fetch_add(1, Ordering::Relaxed);
                 }
                 Ok(Lookup::Miss) | Err(_) => {}
